@@ -1,3 +1,8 @@
 build
 .vscode
 .cache
+build-mingw/
+build-mingw-test/
+CMakeLists.txt
+run_windows_mingw.ps1
+WINDOWS_RUN.md

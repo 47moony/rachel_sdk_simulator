@@ -1,12 +1,16 @@
-# See how to install sdl2: https://wiki.libsdl.org/SDL2/Installation
-cmake_minimum_required (VERSION 3.8)
+﻿# See how to install SDL2: https://wiki.libsdl.org/SDL2/Installation
+cmake_minimum_required(VERSION 3.8)
+if(POLICY CMP0074)
+    cmake_policy(SET CMP0074 NEW)
+endif()
 project(LGFX_SDL)
 
 add_definitions(-DLGFX_SDL)
+set(SDL2_ROOT "" CACHE PATH "Root directory of an SDL2 installation")
+set(CMAKE_C_STANDARD 17)
+set(CMAKE_C_STANDARD_REQUIRED ON)
 
-# ビルド対象にするファイルを指定する;
-# LovyanGFXのあるパスと位置関係を変えた場合は相対パス記述を環境に合わせて調整すること;
-file(GLOB Target_Files RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} CONFIGURE_DEPENDS 
+file(GLOB Target_Files RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} CONFIGURE_DEPENDS
     *.cpp
     Lib/LovyanGFX/src/lgfx/Fonts/efont/*.c
     Lib/LovyanGFX/src/lgfx/Fonts/IPA/*.c
@@ -18,7 +22,6 @@ file(GLOB Target_Files RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} CONFIGURE_DEPENDS
     Lib/LovyanGFX/src/lgfx/v1/platforms/sdl/*.cpp
 )
 
-# Rachel
 file(GLOB_RECURSE RACHELE_SRCS
     rachel/apps/*.c
     rachel/apps/*.cpp
@@ -30,7 +33,6 @@ set(RACHELE_SRCS_EXTRA
     rachel/hal/hal.cpp
     rachel/hal/lgfx_fx/lgfx_fx.cpp
 )
-# Nofrendo
 set(NOFRENDO_INCS
     rachel/apps/app_nofrendo/nofrendo
     rachel/apps/app_nofrendo/nofrendo/cpu
@@ -40,45 +42,61 @@ set(NOFRENDO_INCS
     rachel/apps/app_nofrendo/nofrendo/sndhrdw
 )
 
-add_executable (LGFX_SDL ${Target_Files} ${RACHELE_SRCS} ${RACHELE_SRCS_EXTRA})
-
-# includeするファイルのパスを指定する;
-# LovyanGFXのあるパスと位置関係を変えた場合は相対パス記述を環境に合わせて調整すること;
+add_executable(LGFX_SDL ${Target_Files} ${RACHELE_SRCS} ${RACHELE_SRCS_EXTRA})
 target_include_directories(LGFX_SDL PUBLIC "Lib/LovyanGFX/src/" ${NOFRENDO_INCS})
 
-
-# Mooncake 
 add_subdirectory("Lib/mooncake")
 
-
-IF (CMAKE_SYSTEM_NAME MATCHES "Linux")
-
-# Linux環境の場合;
-# SDL2_INCLUDE_DIRS と SDL2_LIBRARIES を事前に設定しておく;
+if(CMAKE_SYSTEM_NAME MATCHES "Linux")
     find_package(SDL2 REQUIRED SDL2)
     include_directories(${SDL2_INCLUDE_DIRS})
-    target_link_libraries(LGFX_SDL -lpthread ${SDL2_LIBRARIES} mooncake)
+    target_link_libraries(LGFX_SDL PRIVATE -lpthread ${SDL2_LIBRARIES} mooncake)
+elseif(CMAKE_SYSTEM_NAME MATCHES "Windows")
+    if(NOT SDL2_ROOT AND DEFINED ENV{SDL2_ROOT})
+        set(SDL2_ROOT "$ENV{SDL2_ROOT}")
+    endif()
 
-ELSEIF (CMAKE_SYSTEM_NAME MATCHES "Windows")
+    set(_SDL2_HINTS
+        "${SDL2_ROOT}"
+        "${SDL2_ROOT}/cmake"
+        "${SDL2_ROOT}/x86_64-w64-mingw32"
+        "${SDL2_ROOT}/x86_64-w64-mingw32/lib/cmake/SDL2"
+        "C:/SDL2"
+        "C:/SDL2/cmake"
+        "C:/SDL2/x86_64-w64-mingw32"
+        "C:/SDL2/x86_64-w64-mingw32/lib/cmake/SDL2"
+    )
 
-# Windows環境の場合;
-# SDL2を配置したパス内のincludeのパスを指定する;
-    target_include_directories(LGFX_SDL PUBLIC "C:/SDL2/include")
+    find_package(SDL2 CONFIG REQUIRED HINTS ${_SDL2_HINTS})
+    target_include_directories(LGFX_SDL PRIVATE
+        "${SDL2_ROOT}/x86_64-w64-mingw32/include"
+        "C:/SDL2/x86_64-w64-mingw32/include"
+        "C:/SDL2/include"
+    )
 
-# SDL2を配置したパス内の.libファイルのパスを指定する;
-    target_link_libraries(LGFX_SDL PUBLIC "C:/SDL2/lib/x64/SDL2.lib" mooncake)
+    target_link_libraries(LGFX_SDL PRIVATE SDL2::SDL2 mooncake)
 
+    set(_SDL2_DLL_CANDIDATES
+        "${SDL2_ROOT}/x86_64-w64-mingw32/bin/SDL2.dll"
+        "C:/SDL2/x86_64-w64-mingw32/bin/SDL2.dll"
+    )
+    foreach(_SDL2_DLL ${_SDL2_DLL_CANDIDATES})
+        if(EXISTS "${_SDL2_DLL}")
+            add_custom_command(TARGET LGFX_SDL POST_BUILD
+                COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                "${_SDL2_DLL}"
+                $<TARGET_FILE_DIR:LGFX_SDL>)
+            break()
+        endif()
+    endforeach()
 
     add_compile_options("$<$<C_COMPILER_ID:MSVC>:/utf-8>")
     add_compile_options("$<$<CXX_COMPILER_ID:MSVC>:/utf-8>")
     add_compile_options("$<$<CXX_COMPILER_ID:MSVC>:/Zc:__cplusplus>")
-
-ELSEIF (CMAKE_SYSTEM_NAME MATCHES "Darwin")
-
-# MacOS(Darwin)環境の場合;
+    add_compile_definitions(WIN32_LEAN_AND_MEAN NOMINMAX)
+elseif(CMAKE_SYSTEM_NAME MATCHES "Darwin")
     find_package(SDL2 REQUIRED COMPONENTS SDL2)
     target_link_libraries(LGFX_SDL PRIVATE SDL2::SDL2)
-
-ENDIF ()
+endif()
 
 target_compile_features(LGFX_SDL PUBLIC cxx_std_17)

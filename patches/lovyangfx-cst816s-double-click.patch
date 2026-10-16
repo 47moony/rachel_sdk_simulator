@@ -1,0 +1,15 @@
+diff --git a/src/lgfx/v1/touch/Touch_CST816S.hpp b/src/lgfx/v1/touch/Touch_CST816S.hpp
+index 4293bcd..8d2aca7 100644
+--- a/src/lgfx/v1/touch/Touch_CST816S.hpp
++++ b/src/lgfx/v1/touch/Touch_CST816S.hpp
+@@ -25,6 +25,10 @@ namespace lgfx
+  {
+ //----------------------------------------------------------------------------
+ 
++  #ifdef DOUBLE_CLICK
++  #undef DOUBLE_CLICK
++  #endif
++
+   struct Touch_CST816S : public ITouch
+   {
+     enum CS816S_GESTURE {
